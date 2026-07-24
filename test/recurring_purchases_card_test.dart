@@ -53,6 +53,8 @@ void main() {
           expandedIds: expanded,
           onToggle: expanded.add,
           onDelete: (_) {},
+          onDeleteSelected: (_) async {},
+          onDeletePurchase: (_) {},
           onManage: () {},
         ),
       ),
@@ -77,10 +79,56 @@ void main() {
           expandedIds: const {'milk'},
           onToggle: (_) {},
           onDelete: (_) {},
+          onDeleteSelected: (_) async {},
+          onDeletePurchase: (_) {},
           onManage: () {},
         ),
       ),
     );
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'selects only this purchase occurrences and requests bulk delete',
+    (tester) async {
+      final selected = <List<RecurringPurchaseHistoryItem>>[];
+      final second = RecurringPurchaseHistoryItem(
+        occurrenceId: 'occ-2',
+        recurringPurchaseId: 'milk',
+        name: 'Milk',
+        price: 25,
+        occurrenceDate: DateTime(2026, 7, 22),
+        status: 'purchased',
+        isVoided: false,
+        definitionRemoved: false,
+      );
+      await tester.pumpWidget(
+        host(
+          RecurringPurchasesCard(
+            items: [purchase],
+            history: RecurringPurchaseHistory(
+              items: [occurrence, second],
+              summaries: history.summaries,
+            ),
+            expandedIds: const {'milk'},
+            onToggle: (_) {},
+            onDelete: (_) {},
+            onDeleteSelected: (items) async => selected.add(items),
+            onDeletePurchase: (_) {},
+            onManage: () {},
+          ),
+        ),
+      );
+      await tester.tap(find.text('تحديد'));
+      await tester.pump();
+    await tester.tap(find.text('تحديد الكل'));
+    await tester.pump();
+    expect(find.text('تم تحديد 2'), findsOneWidget);
+      await tester.tap(find.text('حذف المحدد'));
+      expect(selected.single.map((item) => item.occurrenceId), [
+        'occ-1',
+        'occ-2',
+      ]);
+    },
+  );
 }

@@ -314,6 +314,67 @@ class _BudgetScreenState extends State<BudgetScreen> {
     }
   }
 
+  Future<void> _deleteRecurringOccurrences(
+    List<RecurringPurchaseHistoryItem> occurrences,
+  ) async {
+    if (occurrences.isEmpty || _deletingExpenses || _isOfflineCached) return;
+    if (!await zadPermanentDeleteConfirm(context, count: occurrences.length)) return;
+    setState(() => _deletingExpenses = true);
+    try {
+      final result = await _budget.deleteRecurringPurchaseOccurrences(
+        occurrences.map((o) => o.occurrenceId).toList(),
+      );
+      if (!mounted) return;
+      setState(() {
+        _overview = result.budgetOverview;
+        _recurringHistory = result.history;
+        _selectedExpenseIds.clear();
+      });
+    } catch (e) {
+      if (mounted) _showError(_arabicError(e));
+    } finally {
+      if (mounted) setState(() => _deletingExpenses = false);
+    }
+  }
+
+  Future<void> _deleteRecurringPurchase(RecurringPurchase purchase) async {
+    if (_deletingExpenses || _isOfflineCached) return;
+    final confirmed = await zadPermanentDeleteConfirm(
+      context,
+      count: 1,
+      title: 'حذف المشتريات اليومية نهائياً',
+      body: 'سيتم حذف هذه المشتريات اليومية وجميع العمليات المرتبطة بها نهائياً، ولا يمكن استعادتها بعد ذلك. هل تريد المتابعة؟',
+    );
+    if (!confirmed) return;
+    setState(() => _deletingExpenses = true);
+    try {
+      final overview = await _budget.deleteRecurringPurchases([purchase.id]);
+      final remaining = _recurringItems.where((p) => p.id != purchase.id).toList();
+      final stats = await _budget.getRecurringPurchaseOverview();
+      if (!mounted) return;
+      setState(() {
+        _overview = overview;
+        _recurringItems = remaining;
+        _recurringStats = stats;
+        _recurringHistory = RecurringPurchaseHistory(
+          items: _recurringHistory.items
+              .where((o) => o.recurringPurchaseId != purchase.id)
+              .toList(),
+          summaries: Map.from(_recurringHistory.summaries)
+            ..remove(purchase.id),
+        );
+        _expandedDailyPurchaseIds.remove(purchase.id);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حذف المشتريات اليومية وجميع عملياتها نهائياً')),
+      );
+    } catch (e) {
+      if (mounted) _showError(_arabicError(e));
+    } finally {
+      if (mounted) setState(() => _deletingExpenses = false);
+    }
+  }
+
   Future<void> _deleteSelectedExpenses() =>
       _deleteExpenses(_selectedExpenseIds.toList());
 
@@ -770,6 +831,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 : _expandedDailyPurchaseIds.add(id),
           ),
           onDelete: _deleteRecurringOccurrence,
+          onDeleteSelected: _deleteRecurringOccurrences,
+          onDeletePurchase: _deleteRecurringPurchase,
           onManage: _openRecurring,
         ),
       if (ov.recentExpenses
