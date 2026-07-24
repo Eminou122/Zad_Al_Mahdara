@@ -4,6 +4,8 @@
   <img src="assets/images/zad_al_mahdara_logo.png" alt="شعار زاد المحظرة — Zad Al-Mahdara" width="150">
 </p>
 
+زاد المحظرة هو مساحة عمل عربية أولاً للفرق الصغيرة والمحاظر: ينظم الأدوار اليومية، الأعضاء، المشتريات، الميزانيات، الإشعارات والتواصل في مكان واحد. يساعد الفريق على العمل من دون جداول مبعثرة أو أدوار منسية أو MRU غامضة الاختفاء.
+
 <p align="center">
   <strong>تنظيم بسيط وذكي لميزانية الفرق، المشتريات، الأدوار اليومية والتواصل.</strong><br>
   A simple and smart way to organize team budgets, purchases, daily turns, and communication.<br>
@@ -57,6 +59,14 @@
 3. يضيف الفريق ميزانية ومصروفات أو مشتريات متكررة.
 4. يؤكد العضو المسجل أو العضو الخارجي العملية، ويمكن استخدام رابط واتساب عند الحاجة.
 5. يراجع الفريق السجل، الإشعارات، الرسائل، والإعلانات في وقت واحد.
+
+### كيف يعمل في 60 ثانية؟
+
+```text
+إنشاء فريق → إضافة أعضاء مسجلين أو يدويين → ترتيب الأعضاء
+→ بدء دور اليوم → إشعار داخل التطبيق أو واتساب → تأكيد الإكمال
+→ متابعة المشتريات والمصروفات والاشتراكات والإشعارات والسجل
+```
 
 ### الأمان والخصوصية
 
@@ -149,6 +159,14 @@ Shared routines often live across chat messages, memory, and scattered notes. Th
 4. A member confirms the work, or an account-less participant follows the WhatsApp flow.
 5. The team reviews history, messages, announcements, and grouped notifications without a broad reload.
 
+### How it works in 60 seconds
+
+```text
+Create a team → Add registered or manual members → Order the members
+→ Start today’s turn → Notify in-app or through WhatsApp → Confirm completion
+→ Track purchases, expenses, subscriptions, notifications, and history
+```
+
 ### Architecture
 
 ```text
@@ -233,6 +251,14 @@ Quand les tours et les dépenses sont répartis entre la mémoire, les discussio
 3. L’équipe configure un budget, des dépenses, des abonnements ou des achats récurrents.
 4. Un membre confirme l’opération, ou un participant sans compte utilise le parcours WhatsApp.
 5. L’équipe consulte l’historique, les messages, les annonces et les notifications regroupées.
+
+### Comment ça marche en 60 secondes ?
+
+```text
+Créer une équipe → Ajouter des membres inscrits ou manuels → Les ordonner
+→ Démarrer le tour du jour → Notifier dans l’application ou par WhatsApp
+→ Confirmer l’achèvement → Suivre achats, dépenses, abonnements, notifications et historique
+```
 
 ### Architecture
 

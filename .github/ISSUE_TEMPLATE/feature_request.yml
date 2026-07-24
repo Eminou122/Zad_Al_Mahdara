@@ -1,0 +1,28 @@
+name: Feature request
+description: Suggest a focused improvement
+title: "[Feature] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: Who is affected and what is difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Proposed behavior
+  - type: textarea
+    id: users
+    attributes:
+      label: Affected users
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope considerations
+      description: Mention RTL, security, RPC, migration, or low-bandwidth implications.
