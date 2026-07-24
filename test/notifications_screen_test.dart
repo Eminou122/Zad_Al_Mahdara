@@ -198,6 +198,23 @@ Widget _buildApp({NotificationService? service, AuthService? authService}) {
   );
 }
 
+Future<void> _expandVisibleGroups(WidgetTester tester) async {
+  for (final id in const [
+    'messages',
+    'announcements',
+    'daily_role',
+    'budget',
+    'team',
+    'system',
+  ]) {
+    final collapsed = find.byKey(ValueKey('notification-group-$id-collapsed'));
+    if (collapsed.evaluate().isNotEmpty) {
+      await tester.tap(collapsed.first);
+      await tester.pump();
+    }
+  }
+}
+
 GoRouter _cachedRootRouter({
   required NotificationService service,
   required AuthService authService,
@@ -259,6 +276,7 @@ void main() {
   testWidgets('placeholder wording is gone', (tester) async {
     await tester.pumpWidget(_buildApp());
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     expect(find.text('التنبيهات قادمة قريبًا'), findsNothing);
     expect(
@@ -290,6 +308,7 @@ void main() {
   testWidgets('empty state shows icon and Arabic message', (tester) async {
     await tester.pumpWidget(_buildApp());
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     expect(find.text('لا توجد إشعارات حالياً'), findsOneWidget);
     expect(find.byIcon(Icons.notifications_none_outlined), findsWidgets);
@@ -302,6 +321,7 @@ void main() {
       ..getNotificationsError = Exception('network down');
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     expect(find.text('إعادة المحاولة'), findsOneWidget);
 
@@ -309,6 +329,7 @@ void main() {
     svc.firstPageItems = [_item(id: 'n1')];
     await tester.tap(find.text('إعادة المحاولة'));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     expect(find.text('إعادة المحاولة'), findsNothing);
     expect(find.text('عنوان n1'), findsOneWidget);
@@ -322,6 +343,7 @@ void main() {
       ];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     // Both titles render; the unread row additionally carries a small
     // gold dot container that the read row does not.
@@ -334,6 +356,7 @@ void main() {
       ..firstPageItems = [_item(id: 'n1', isRead: false)];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.text('عنوان n1'));
     await tester.pumpAndSettle();
@@ -349,6 +372,7 @@ void main() {
       ..firstPageItems = [_item(id: 'n1', isRead: true)];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.text('عنوان n1'));
     await tester.pumpAndSettle();
@@ -365,6 +389,7 @@ void main() {
       ];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.text('عنوان n1'));
     await tester.pumpAndSettle();
@@ -385,6 +410,7 @@ void main() {
       ];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.text('عنوان n1'));
     await tester.pumpAndSettle();
@@ -405,6 +431,7 @@ void main() {
       ];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.text('عنوان n1'));
     await tester.pumpAndSettle();
@@ -424,6 +451,7 @@ void main() {
       ];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.text('عنوان n1'));
     await tester.pumpAndSettle();
@@ -440,6 +468,7 @@ void main() {
       ];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.text('عنوان n1'));
     await tester.pumpAndSettle();
@@ -458,6 +487,7 @@ void main() {
       ..firstPageItems = [_item(id: 'n1', actionType: 'something_new')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.text('عنوان n1'));
     await tester.pumpAndSettle();
@@ -473,6 +503,7 @@ void main() {
       ..firstPageItems = [_item(id: 'n1', actionType: 'open_team')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.text('عنوان n1'));
     await tester.pumpAndSettle();
@@ -487,6 +518,7 @@ void main() {
       ..unreadCount = 0;
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     final button = tester.widget<IconButton>(
       find.widgetWithIcon(IconButton, Icons.done_all),
@@ -503,6 +535,7 @@ void main() {
       ..unreadCount = 2;
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.widgetWithIcon(IconButton, Icons.done_all));
     await tester.pumpAndSettle();
@@ -521,6 +554,7 @@ void main() {
       ..firstPageItems = [_item(id: 'n1'), _item(id: 'n2')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     await tester.tap(find.byIcon(Icons.delete_outline).first);
     await tester.pumpAndSettle();
@@ -568,12 +602,13 @@ void main() {
     svc.secondPageHasMore = false;
 
     await tester.pumpWidget(_buildApp(service: svc));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await _expandVisibleGroups(tester);
 
     expect(svc.getNotificationsCallCount, 1);
 
     await tester.fling(find.byType(ListView), const Offset(0, -4000), 4000);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
 
     expect(svc.getNotificationsCallCount, 2);
     expect(svc.lastBefore, svc.nextCursor!.createdAt);
@@ -606,9 +641,10 @@ void main() {
     svc.secondPageHasMore = false;
 
     await tester.pumpWidget(_buildApp(service: svc));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await _expandVisibleGroups(tester);
     await tester.fling(find.byType(ListView), const Offset(0, -4000), 4000);
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
 
     expect(find.text('عنوان n19'), findsOneWidget);
     expect(find.text('عنوان n20'), findsOneWidget);
@@ -618,6 +654,7 @@ void main() {
     final svc = _FakeNotificationService()..firstPageItems = [_item(id: 'n1')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     expect(svc.getNotificationsCallCount, 1);
 
@@ -635,6 +672,7 @@ void main() {
     final svc = _FakeNotificationService()..firstPageItems = [_item(id: 'old')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     svc.firstPageItems = [_item(id: 'new'), _item(id: 'old')];
     AppRefreshCoordinator.instance.notifyRootRouteVisible('/notifications');
@@ -677,6 +715,7 @@ void main() {
       await tester.tap(find.text('التنبيهات'));
       await tester.pump();
       await tester.pumpAndSettle();
+      await _expandVisibleGroups(tester);
 
       expect(svc.getNotificationsCallCount, 2);
       expect(svc.firstPageCallSnapshots, [
@@ -717,6 +756,7 @@ void main() {
 
     await tester.drag(find.byType(ZadSwipeNav), const Offset(300, 0));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     expect(find.text('عنوان swipe-new'), findsOneWidget);
     expect(svc.getNotificationsCallCount, 2);
@@ -728,6 +768,7 @@ void main() {
     final svc = _FakeNotificationService()..firstPageItems = [_item(id: 'old')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     final first = Completer<NotificationsPage>();
     final second = Completer<NotificationsPage>();
@@ -771,6 +812,7 @@ void main() {
     final svc = _FakeNotificationService()..firstPageItems = [_item(id: 'old')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     svc.getNotificationsError = Exception('network down');
     AppRefreshCoordinator.instance.notifyRootRouteVisible('/notifications');
@@ -801,6 +843,7 @@ void main() {
     final svc = _FakeNotificationService()..firstPageItems = [_item(id: 'old')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     svc.firstPageItems = [_item(id: 'new'), _item(id: 'old')];
     await tester.tap(find.text('التنبيهات'));
@@ -817,6 +860,7 @@ void main() {
         ..firstPageItems = [_item(id: 'old')];
       await tester.pumpWidget(_buildApp(service: svc));
       await tester.pumpAndSettle();
+      await _expandVisibleGroups(tester);
 
       AppRefreshCoordinator.instance.notifyAppBackgrounded();
       await tester.pump();
@@ -842,6 +886,7 @@ void main() {
     final svc = _FakeNotificationService()..firstPageItems = [_item(id: 'old')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     svc.getNotificationsError = Exception('network down');
     AppRefreshCoordinator.instance.invalidate(AppRefreshScope.notifications);
@@ -859,8 +904,72 @@ void main() {
       ..firstPageItems = [_item(id: 'n1'), _item(id: 'n1')];
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     expect(find.text('عنوان n1'), findsOneWidget);
+  });
+
+  testWidgets('stacks actual notification categories and toggles a group', (
+    tester,
+  ) async {
+    final svc = _FakeNotificationService()
+      ..firstPageItems = [
+        _item(
+          id: 'message-new',
+          actionType: 'open_team_conversation',
+          createdAt: DateTime(2026, 7, 13, 11),
+        ),
+        _item(id: 'message-old', actionType: 'open_team_conversation'),
+        _item(id: 'announcement', actionType: 'open_team_announcements'),
+      ]
+      ..unreadCount = 3;
+    await tester.pumpWidget(_buildApp(service: svc));
+    await tester.pumpAndSettle();
+
+    expect(find.text('إشعارات الرسائل'), findsOneWidget);
+    expect(find.text('إعلانات الفرق'), findsOneWidget);
+    expect(find.text('نص message-new'), findsOneWidget);
+    expect(find.text('2 غير مقروءة'), findsOneWidget);
+    expect(find.text('1 غير مقروءة'), findsOneWidget);
+    expect(find.text('عنوان message-new'), findsNothing);
+
+    final group = find.byKey(
+      const ValueKey('notification-group-messages-collapsed'),
+    );
+    await tester.tap(group);
+    await tester.pump();
+    expect(find.text('عنوان message-new'), findsOneWidget);
+    expect(find.text('عنوان message-old'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('notification-group-messages-expanded')),
+    );
+    await tester.pump();
+    expect(find.text('عنوان message-new'), findsNothing);
+  });
+
+  testWidgets('bulk deletion removes an empty expanded group', (tester) async {
+    final svc = _FakeNotificationService()
+      ..firstPageItems = [_item(id: 'n1'), _item(id: 'n2')]
+      ..unreadCount = 2;
+    await tester.pumpWidget(_buildApp(service: svc));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('notification-group-daily_role-collapsed')),
+    );
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(TextButton, 'تحديد الكل'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('حذف المحدد'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    await tester.tap(find.widgetWithText(FilledButton, 'حذف نهائياً'));
+    await tester.pumpAndSettle();
+
+    expect(svc.archiveCallCount, 1);
+    expect(find.text('إشعارات دور اليوم'), findsNothing);
+    expect(find.byTooltip('حذف المحدد'), findsNothing);
   });
 
   testWidgets('renders at 320px without overflow', (tester) async {
@@ -877,6 +986,7 @@ void main() {
       ..unreadCount = 1;
     await tester.pumpWidget(_buildApp(service: svc));
     await tester.pumpAndSettle();
+    await _expandVisibleGroups(tester);
 
     expect(tester.takeException(), isNull);
   });

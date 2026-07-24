@@ -33,6 +33,21 @@ class BudgetScreen extends StatefulWidget {
   State<BudgetScreen> createState() => _BudgetScreenState();
 }
 
+class _BudgetCountBadge extends StatelessWidget {
+  final String text;
+  const _BudgetCountBadge(this.text);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: ZadTokens.primary.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(text, style: const TextStyle(fontSize: 12)),
+  );
+}
+
 class _BudgetScreenState extends State<BudgetScreen> {
   late final BudgetService _budget;
   late final BudgetCacheService _cacheService;
@@ -41,6 +56,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
   List<RecurringPurchase> _recurringItems = [];
   RecurringPurchaseOverview? _recurringStats;
   final Set<String> _selectedExpenseIds = {};
+  final Set<String> _expandedGroups = {
+    'today-purchases',
+    'subscriptions',
+    'recurring-purchases',
+    'expenses',
+  };
   bool _expenseSelectionMode = false;
   bool _deletingExpenses = false;
   bool _isLoading = true;
@@ -270,6 +291,86 @@ class _BudgetScreenState extends State<BudgetScreen> {
         : _selectedExpenseIds.add(id),
   );
 
+  void _toggleGroup(String id) => setState(
+    () => _expandedGroups.contains(id)
+        ? _expandedGroups.remove(id)
+        : _expandedGroups.add(id),
+  );
+
+  Widget _groupHeader({
+    required String id,
+    required String title,
+    required IconData icon,
+    required int count,
+    String? latest,
+    double? total,
+  }) {
+    final expanded = _expandedGroups.contains(id);
+    return ZadCard(
+      key: ValueKey('budget-group-$id-${expanded ? 'expanded' : 'collapsed'}'),
+      margin: const EdgeInsets.only(bottom: ZadTokens.s2),
+      padding: EdgeInsets.zero,
+      child: Semantics(
+        button: true,
+        expanded: expanded,
+        child: InkWell(
+          onTap: () => _toggleGroup(id),
+          borderRadius: BorderRadius.circular(ZadTokens.radiusMd),
+          child: Padding(
+            padding: const EdgeInsets.all(ZadTokens.s3),
+            child: Row(
+              children: [
+                Icon(icon, color: ZadTokens.primary),
+                const SizedBox(width: ZadTokens.s2),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          _BudgetCountBadge('$count'),
+                        ],
+                      ),
+                      if (latest != null) ...[
+                        const SizedBox(height: ZadTokens.s1),
+                        Text(
+                          'آخر عملية: $latest',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: ZadTokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                      if (total != null)
+                        Text(
+                          'الإجمالي: ${total.toStringAsFixed(2)} MRU',
+                          style: const TextStyle(
+                            color: ZadTokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Icon(expanded ? Icons.expand_less : Icons.expand_more),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _removeRecurringExpense(Expense expense) async {
     if (_isOfflineCached || _updatingRecurring.contains(expense.id)) return;
     final history = await _budget.getRecurringPurchaseHistory(limit: 50);
@@ -480,30 +581,23 @@ class _BudgetScreenState extends State<BudgetScreen> {
           ],
         ),
       ),
-      ZadSectionHeader(
-        'مشتريات اليوم',
-        trailing: TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: ZadTokens.goldDark,
-            padding: const EdgeInsets.symmetric(horizontal: ZadTokens.s2),
-            minimumSize: const Size(0, 32),
-            textStyle: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          onPressed: _openRecurring,
-          child: const Text('عرض الكل'),
-        ),
+      _groupHeader(
+        id: 'today-purchases',
+        title: 'مشتريات اليوم',
+        icon: Icons.shopping_basket_outlined,
+        count: _todayRecurring.length,
+        latest: _todayRecurring.isEmpty ? null : _todayRecurring.first.name,
+        total: ov.summary?.todayRecurringExpectedTotal,
       ),
-      if (_todayRecurring.isEmpty)
+      if (_expandedGroups.contains('today-purchases') &&
+          _todayRecurring.isEmpty)
         const ZadCard(
           child: Text(
             'لا توجد مشتريات متكررة اليوم',
             style: TextStyle(color: ZadTokens.textMuted),
           ),
         )
-      else
+      else if (_expandedGroups.contains('today-purchases'))
         for (final item in _todayRecurring)
           Builder(
             builder: (context) {
@@ -605,242 +699,252 @@ class _BudgetScreenState extends State<BudgetScreen> {
             },
           ),
       if (ov.activeSubscriptions.isNotEmpty) ...[
-        const ZadSectionHeader('الاشتراكات الفعالة'),
-        for (final sub in ov.activeSubscriptions)
-          ZadCard(
-            margin: const EdgeInsets.only(bottom: ZadTokens.s2),
-            padding: const EdgeInsets.symmetric(
-              horizontal: ZadTokens.s4,
-              vertical: ZadTokens.s3,
-            ),
-            child: Row(
-              children: [
-                // Gold-tinted tile (Stitch: amber = planned commitment).
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: ZadTokens.gold.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.autorenew_outlined,
-                    color: ZadTokens.goldDark,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: ZadTokens.s3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        sub.name,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        '${_fmtDate(sub.startDate)} ← ${_fmtDate(sub.endDate)}'
-                        '  •  تذكير بالتجديد قبل ${sub.notifyDaysBefore} أيام لتفادي انقطاع الخدمة',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: ZadTokens.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  '${sub.amount.toStringAsFixed(2)} MRU',
-                  // Amber: planned commitment, not an actual expense.
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: ZadTokens.warning,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                  tooltip: 'تعديل',
-                  onPressed: _deactivatingSubscriptions.contains(sub.id)
-                      ? null
-                      : () => _openOverviewRoute(
-                          '/budget/subscription/new',
-                          extra: sub,
-                        ),
-                ),
-                IconButton(
-                  icon: const Icon(
-                    Icons.cancel_outlined,
-                    size: 20,
-                    color: ZadTokens.danger,
-                  ),
-                  tooltip: 'إلغاء',
-                  onPressed: _deactivatingSubscriptions.contains(sub.id)
-                      ? null
-                      : () => _deactivateSub(sub.id),
-                ),
-              ],
-            ),
-          ),
-      ],
-      ZadSectionHeader(
-        'المشتريات اليومية',
-        trailing: TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: ZadTokens.goldDark,
-            padding: const EdgeInsets.symmetric(horizontal: ZadTokens.s2),
-            minimumSize: const Size(0, 32),
-            textStyle: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          onPressed: _openRecurring,
-          child: const Text('عرض الكل'),
+        _groupHeader(
+          id: 'subscriptions',
+          title: 'الاشتراكات الفعالة',
+          icon: Icons.autorenew_outlined,
+          count: ov.activeSubscriptions.length,
+          latest: ov.activeSubscriptions.first.name,
+          total: ov.summary?.subscriptionTotal,
         ),
-      ),
-      RecurringPurchasesCard(
-        stats: ov.budgetPlan != null ? _recurringStats : null,
-        items: _recurringItems,
-        todayItems: _todayRecurring,
-        onManage: _openRecurring,
-      ),
-      if (ov.recentExpenses.isNotEmpty) ...[
-        // Stitch title. "التقارير" button rejected: no reports feature.
-        const ZadSectionHeader('آخر المصروفات'),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Wrap(
-            spacing: ZadTokens.s2,
-            runSpacing: ZadTokens.s1,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (!_expenseSelectionMode)
-                TextButton(
-                  onPressed: () => setState(() => _expenseSelectionMode = true),
-                  child: const Text('تحديد'),
-                )
-              else ...[
-                TextButton(
-                  onPressed: () => setState(
-                    () => _selectedExpenseIds.addAll(
-                      ov.recentExpenses
-                          .where((e) => e.source == 'manual')
-                          .map((e) => e.id),
+        if (_expandedGroups.contains('subscriptions'))
+          for (final sub in ov.activeSubscriptions)
+            ZadCard(
+              margin: const EdgeInsets.only(bottom: ZadTokens.s2),
+              padding: const EdgeInsets.symmetric(
+                horizontal: ZadTokens.s4,
+                vertical: ZadTokens.s3,
+              ),
+              child: Row(
+                children: [
+                  // Gold-tinted tile (Stitch: amber = planned commitment).
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: ZadTokens.gold.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
+                      Icons.autorenew_outlined,
+                      color: ZadTokens.goldDark,
+                      size: 22,
                     ),
                   ),
-                  child: const Text('تحديد الكل'),
-                ),
-                TextButton(
-                  onPressed: () => setState(() {
-                    _selectedExpenseIds.clear();
-                    _expenseSelectionMode = false;
-                  }),
-                  child: const Text('إلغاء التحديد'),
-                ),
-                if (_selectedExpenseIds.isNotEmpty) ...[
-                  Text('تم تحديد ${_selectedExpenseIds.length}'),
-                  TextButton(
-                    onPressed: _deletingExpenses
-                        ? null
-                        : _deleteSelectedExpenses,
-                    child: const Text('حذف المحدد'),
-                  ),
-                ],
-              ],
-            ],
-          ),
-        ),
-        for (final exp in ov.recentExpenses)
-          ZadCard(
-            margin: const EdgeInsets.only(bottom: ZadTokens.s2),
-            padding: const EdgeInsets.symmetric(
-              horizontal: ZadTokens.s4,
-              vertical: ZadTokens.s3,
-            ),
-            child: Row(
-              children: [
-                // Neutral circular icon tile (Stitch expense rows).
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: ZadTokens.surfaceContainer,
-                  ),
-                  child: const Icon(
-                    Icons.receipt_long_outlined,
-                    size: 20,
-                    color: ZadTokens.textMuted,
-                  ),
-                ),
-                const SizedBox(width: ZadTokens.s3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        exp.itemName,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        _fmtDate(exp.expenseDate) +
-                            (exp.category != null
-                                ? '  •  ${exp.category}'
-                                : '') +
-                            (exp.source == 'recurring_purchase'
-                                ? '  •  متكرر'
-                                : ''),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: ZadTokens.textMuted,
+                  const SizedBox(width: ZadTokens.s3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          sub.name,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
-                      ),
-                    ],
+                        Text(
+                          '${_fmtDate(sub.startDate)} ← ${_fmtDate(sub.endDate)}'
+                          '  •  تذكير بالتجديد قبل ${sub.notifyDaysBefore} أيام لتفادي انقطاع الخدمة',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: ZadTokens.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  '- ${exp.amount.toStringAsFixed(2)}',
-                  // Red: money already spent (Stitch "- 150.00" style).
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: ZadTokens.danger,
+                  Text(
+                    '${sub.amount.toStringAsFixed(2)} MRU',
+                    // Amber: planned commitment, not an actual expense.
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: ZadTokens.warning,
+                    ),
                   ),
-                ),
-                if (_expenseSelectionMode && exp.source == 'manual')
-                  Checkbox(
-                    value: _selectedExpenseIds.contains(exp.id),
-                    onChanged: (_) => _toggleExpense(exp.id),
-                  )
-                else if (exp.source == 'manual')
                   IconButton(
                     icon: const Icon(Icons.edit_outlined, size: 20),
                     tooltip: 'تعديل',
-                    onPressed: () =>
-                        _openOverviewRoute('/budget/expense/new', extra: exp),
+                    onPressed: _deactivatingSubscriptions.contains(sub.id)
+                        ? null
+                        : () => _openOverviewRoute(
+                            '/budget/subscription/new',
+                            extra: sub,
+                          ),
                   ),
-                if (exp.source == 'manual')
                   IconButton(
                     icon: const Icon(
-                      Icons.delete_outline,
+                      Icons.cancel_outlined,
                       size: 20,
                       color: ZadTokens.danger,
                     ),
-                    tooltip: 'حذف نهائياً',
-                    onPressed: _deletingExpenses
+                    tooltip: 'إلغاء',
+                    onPressed: _deactivatingSubscriptions.contains(sub.id)
                         ? null
-                        : () => _deleteExpenses([exp.id]),
+                        : () => _deactivateSub(sub.id),
                   ),
-                if (exp.source == 'recurring_purchase')
-                  IconButton(
-                    icon: const Icon(Icons.cancel_outlined, size: 20),
-                    tooltip: 'إلغاء عملية الشراء',
-                    onPressed: () => _removeRecurringExpense(exp),
+                ],
+              ),
+            ),
+      ],
+      _groupHeader(
+        id: 'recurring-purchases',
+        title: 'المشتريات اليومية',
+        icon: Icons.shopping_basket_outlined,
+        count: _recurringItems.length,
+        latest: _recurringItems.isEmpty ? null : _recurringItems.first.name,
+        total: _recurringStats?.plannedTotal,
+      ),
+      if (_expandedGroups.contains('recurring-purchases'))
+        RecurringPurchasesCard(
+          stats: ov.budgetPlan != null ? _recurringStats : null,
+          items: _recurringItems,
+          todayItems: _todayRecurring,
+          onManage: _openRecurring,
+        ),
+      if (ov.recentExpenses.isNotEmpty) ...[
+        _groupHeader(
+          id: 'expenses',
+          title: 'آخر المصروفات',
+          icon: Icons.receipt_long_outlined,
+          count: ov.recentExpenses.length,
+          latest: ov.recentExpenses.first.itemName,
+          total: ov.summary?.totalSpent,
+        ),
+        if (_expandedGroups.contains('expenses'))
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Wrap(
+              spacing: ZadTokens.s2,
+              runSpacing: ZadTokens.s1,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (!_expenseSelectionMode)
+                  TextButton(
+                    onPressed: () =>
+                        setState(() => _expenseSelectionMode = true),
+                    child: const Text('تحديد'),
+                  )
+                else ...[
+                  TextButton(
+                    onPressed: () => setState(
+                      () => _selectedExpenseIds.addAll(
+                        ov.recentExpenses
+                            .where((e) => e.source == 'manual')
+                            .map((e) => e.id),
+                      ),
+                    ),
+                    child: const Text('تحديد الكل'),
                   ),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _selectedExpenseIds.clear();
+                      _expenseSelectionMode = false;
+                    }),
+                    child: const Text('إلغاء التحديد'),
+                  ),
+                  if (_selectedExpenseIds.isNotEmpty) ...[
+                    Text('تم تحديد ${_selectedExpenseIds.length}'),
+                    TextButton(
+                      onPressed: _deletingExpenses
+                          ? null
+                          : _deleteSelectedExpenses,
+                      child: const Text('حذف المحدد'),
+                    ),
+                  ],
+                ],
               ],
             ),
           ),
+        if (_expandedGroups.contains('expenses'))
+          for (final exp in ov.recentExpenses)
+            ZadCard(
+              margin: const EdgeInsets.only(bottom: ZadTokens.s2),
+              padding: const EdgeInsets.symmetric(
+                horizontal: ZadTokens.s4,
+                vertical: ZadTokens.s3,
+              ),
+              child: Row(
+                children: [
+                  // Neutral circular icon tile (Stitch expense rows).
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: ZadTokens.surfaceContainer,
+                    ),
+                    child: const Icon(
+                      Icons.receipt_long_outlined,
+                      size: 20,
+                      color: ZadTokens.textMuted,
+                    ),
+                  ),
+                  const SizedBox(width: ZadTokens.s3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          exp.itemName,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          _fmtDate(exp.expenseDate) +
+                              (exp.category != null
+                                  ? '  •  ${exp.category}'
+                                  : '') +
+                              (exp.source == 'recurring_purchase'
+                                  ? '  •  متكرر'
+                                  : ''),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: ZadTokens.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    '- ${exp.amount.toStringAsFixed(2)}',
+                    // Red: money already spent (Stitch "- 150.00" style).
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: ZadTokens.danger,
+                    ),
+                  ),
+                  if (_expenseSelectionMode && exp.source == 'manual')
+                    Checkbox(
+                      value: _selectedExpenseIds.contains(exp.id),
+                      onChanged: (_) => _toggleExpense(exp.id),
+                    )
+                  else if (exp.source == 'manual')
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined, size: 20),
+                      tooltip: 'تعديل',
+                      onPressed: () =>
+                          _openOverviewRoute('/budget/expense/new', extra: exp),
+                    ),
+                  if (exp.source == 'manual')
+                    IconButton(
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        size: 20,
+                        color: ZadTokens.danger,
+                      ),
+                      tooltip: 'حذف نهائياً',
+                      onPressed: _deletingExpenses
+                          ? null
+                          : () => _deleteExpenses([exp.id]),
+                    ),
+                  if (exp.source == 'recurring_purchase')
+                    IconButton(
+                      icon: const Icon(Icons.cancel_outlined, size: 20),
+                      tooltip: 'إلغاء عملية الشراء',
+                      onPressed: () => _removeRecurringExpense(exp),
+                    ),
+                ],
+              ),
+            ),
       ],
     ];
   }

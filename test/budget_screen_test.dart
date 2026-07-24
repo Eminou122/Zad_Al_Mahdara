@@ -1439,6 +1439,48 @@ void main() {
     });
   });
 
+  group('stacked budget groups', () {
+    testWidgets('shows a compact count and toggles today purchases', (
+      tester,
+    ) async {
+      final auth = _authWithProfile('profile-1');
+      final service = _StubBudgetService(
+        authService: auth,
+        overview: _overview,
+        todayRecurring: [_todayPurchase(id: 'rp-1', name: 'خبز')],
+        recurringItems: [_recurringPurchase('rp-1', 'خبز')],
+        recurringStats: _recurringStats,
+      );
+
+      await tester.pumpWidget(
+        _host(BudgetScreen(authService: auth, budgetService: service)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('مشتريات اليوم'), findsOneWidget);
+      expect(find.text('1'), findsWidgets);
+      expect(find.text('آخر عملية: خبز'), findsNWidgets(2));
+      expect(find.text('الإجمالي: 25.00 MRU'), findsOneWidget);
+      expect(find.text('تم الشراء'), findsOneWidget);
+
+      final expanded = find.byKey(
+        const ValueKey('budget-group-today-purchases-expanded'),
+      );
+      await tester.ensureVisible(expanded);
+      await tester.tap(expanded);
+      await tester.pump();
+      expect(find.text('تم الشراء'), findsNothing);
+
+      final collapsed = find.byKey(
+        const ValueKey('budget-group-today-purchases-collapsed'),
+      );
+      await tester.ensureVisible(collapsed);
+      await tester.tap(collapsed);
+      await tester.pump();
+      expect(find.text('تم الشراء'), findsOneWidget);
+    });
+  });
+
   group('viewport', () {
     testWidgets('recurring purchase actions fit at 320px', (tester) async {
       tester.view.physicalSize = const Size(320, 800);

@@ -69,6 +69,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   ModalRoute<dynamic>? _observedRoute;
   final Set<String> _busyIds = {};
   final Set<String> _selectedIds = {};
+  final Set<String> _expandedGroups = {};
   String? _error;
 
   @override
@@ -438,6 +439,52 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     _selectedIds.contains(id) ? _selectedIds.remove(id) : _selectedIds.add(id);
   });
 
+  _NotificationGroup _groupFor(NotificationItem item) {
+    if (item.actionType == 'open_team_conversation') {
+      return const _NotificationGroup(
+        'messages',
+        'إشعارات الرسائل',
+        Icons.chat_bubble_outline,
+      );
+    }
+    if (item.actionType == 'open_team_announcements') {
+      return const _NotificationGroup(
+        'announcements',
+        'إعلانات الفرق',
+        Icons.campaign_outlined,
+      );
+    }
+    if (item.type.startsWith('team_turn')) {
+      return const _NotificationGroup(
+        'daily_role',
+        'إشعارات دور اليوم',
+        Icons.today_outlined,
+      );
+    }
+    if (item.type.startsWith('subscription') ||
+        item.type.startsWith('budget')) {
+      return const _NotificationGroup(
+        'budget',
+        'إشعارات الميزانية',
+        Icons.account_balance_wallet_outlined,
+      );
+    }
+    if (item.actionType == 'open_team' ||
+        item.actionType == 'open_team_shopping' ||
+        item.type.startsWith('shopping_report')) {
+      return const _NotificationGroup(
+        'team',
+        'إشعارات الفرق',
+        Icons.groups_outlined,
+      );
+    }
+    return const _NotificationGroup(
+      'system',
+      'إشعارات أخرى',
+      Icons.notifications_none_outlined,
+    );
+  }
+
   Future<void> _onTapItem(NotificationItem item) async {
     if (item.isUnread) {
       await _markRead(item);
@@ -585,7 +632,14 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         ),
       );
     } else {
-      body = ListView.builder(
+      final grouped = <String, List<NotificationItem>>{};
+      final order = <String>[];
+      for (final item in _items) {
+        final group = _groupFor(item);
+        if (!grouped.containsKey(group.id)) order.add(group.id);
+        (grouped[group.id] ??= []).add(item);
+      }
+      body = ListView(
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
@@ -594,26 +648,54 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           ZadTokens.s4,
           96,
         ),
-        itemCount: _items.length + (_hasMore ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index >= _items.length) {
-            return const Padding(
+        children: [
+          for (final id in order) ...[
+            Builder(
+              builder: (context) {
+                final items = grouped[id]!;
+                final group = _groupFor(items.first);
+                final expanded = _expandedGroups.contains(id);
+                final unread = items.where((item) => item.isUnread).length;
+                return _NotificationGroupCard(
+                  group: group,
+                  items: items,
+                  unread: unread,
+                  expanded: expanded,
+                  onToggle: () => setState(
+                    () => expanded
+                        ? _expandedGroups.remove(id)
+                        : _expandedGroups.add(id),
+                  ),
+                  onSelectAll: () => setState(
+                    () => _selectedIds.addAll(items.map((item) => item.id)),
+                  ),
+                  child: expanded
+                      ? Column(
+                          children: [
+                            for (final item in items)
+                              _NotificationCard(
+                                item: item,
+                                busy: _busyIds.contains(item.id),
+                                selected: _selectedIds.contains(item.id),
+                                selecting: _selectedIds.isNotEmpty,
+                                onTap: _selectedIds.isNotEmpty
+                                    ? () => _toggleSelection(item.id)
+                                    : () => _onTapItem(item),
+                                onSelect: () => _toggleSelection(item.id),
+                              ),
+                          ],
+                        )
+                      : null,
+                );
+              },
+            ),
+          ],
+          if (_hasMore)
+            const Padding(
               padding: EdgeInsets.symmetric(vertical: ZadTokens.s4),
               child: Center(child: CircularProgressIndicator()),
-            );
-          }
-          final item = _items[index];
-          return _NotificationCard(
-            item: item,
-            busy: _busyIds.contains(item.id),
-            selected: _selectedIds.contains(item.id),
-            selecting: _selectedIds.isNotEmpty,
-            onTap: _selectedIds.isNotEmpty
-                ? () => _toggleSelection(item.id)
-                : () => _onTapItem(item),
-            onSelect: () => _toggleSelection(item.id),
-          );
-        },
+            ),
+        ],
       );
     }
 
@@ -678,6 +760,136 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       body: body,
     );
   }
+}
+
+class _NotificationGroup {
+  final String id;
+  final String title;
+  final IconData icon;
+  const _NotificationGroup(this.id, this.title, this.icon);
+}
+
+class _NotificationGroupCard extends StatelessWidget {
+  final _NotificationGroup group;
+  final List<NotificationItem> items;
+  final int unread;
+  final bool expanded;
+  final VoidCallback onToggle;
+  final VoidCallback onSelectAll;
+  final Widget? child;
+  const _NotificationGroupCard({
+    required this.group,
+    required this.items,
+    required this.unread,
+    required this.expanded,
+    required this.onToggle,
+    required this.onSelectAll,
+    this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) => ZadCard(
+    margin: const EdgeInsets.only(bottom: ZadTokens.s3),
+    padding: EdgeInsets.zero,
+    child: Column(
+      children: [
+        Semantics(
+          button: true,
+          expanded: expanded,
+          child: InkWell(
+            key: ValueKey(
+              'notification-group-${group.id}-${expanded ? 'expanded' : 'collapsed'}',
+            ),
+            onTap: onToggle,
+            borderRadius: BorderRadius.circular(ZadTokens.radiusMd),
+            child: Padding(
+              padding: const EdgeInsets.all(ZadTokens.s3),
+              child: Row(
+                children: [
+                  Icon(group.icon, color: ZadTokens.primary),
+                  const SizedBox(width: ZadTokens.s2),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                group.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            _Badge('${items.length}'),
+                          ],
+                        ),
+                        const SizedBox(height: ZadTokens.s1),
+                        Text(
+                          items.first.body.isEmpty
+                              ? items.first.title
+                              : items.first.body,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: ZadTokens.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: ZadTokens.s1),
+                        Text(
+                          ltrFragment(
+                            _NotificationCard._formatWhen(
+                              items.first.createdAt,
+                            ),
+                          ),
+                          style: const TextStyle(
+                            color: ZadTokens.textMuted,
+                            fontSize: 11,
+                          ),
+                        ),
+                        if (unread > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: ZadTokens.s1),
+                            child: _Badge('$unread غير مقروءة'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (expanded)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: onSelectAll,
+              icon: const Icon(Icons.select_all),
+              label: const Text('تحديد الكل'),
+            ),
+          ),
+        ?child,
+      ],
+    ),
+  );
+}
+
+class _Badge extends StatelessWidget {
+  final String text;
+  const _Badge(this.text);
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+    decoration: BoxDecoration(
+      color: ZadTokens.primary.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Text(text, style: const TextStyle(fontSize: 12)),
+  );
 }
 
 class _NotificationCard extends StatelessWidget {
