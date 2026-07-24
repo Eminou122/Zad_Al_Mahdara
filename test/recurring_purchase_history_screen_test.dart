@@ -13,19 +13,26 @@ class _HistoryBudgetService extends BudgetService {
   _HistoryBudgetService(this.items) : super(AuthService());
 
   @override
-  Future<List<RecurringPurchaseHistoryItem>> getRecurringPurchaseHistory({
+  Future<RecurringPurchaseHistory> getRecurringPurchaseHistory({
     String? recurringPurchaseId,
     int limit = 50,
     int offset = 0,
-  }) async => items;
+  }) async => RecurringPurchaseHistory(items: items, summaries: const {});
 
   @override
-  Future<BudgetOverview> deleteRecurringPurchaseOccurrences(
+  Future<RecurringOccurrenceDeletionResult> deleteRecurringPurchaseOccurrences(
     List<String> ids,
   ) async {
     deletedIds = ids;
     if (deleteError != null) throw deleteError!;
-    return const BudgetOverview(activeSubscriptions: [], recentExpenses: []);
+    items.removeWhere((item) => ids.contains(item.occurrenceId));
+    return RecurringOccurrenceDeletionResult(
+      budgetOverview: const BudgetOverview(
+        activeSubscriptions: [],
+        recentExpenses: [],
+      ),
+      history: RecurringPurchaseHistory(items: items, summaries: const {}),
+    );
   }
 }
 

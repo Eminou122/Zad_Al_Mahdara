@@ -13,7 +13,6 @@ import '../../../services/auth_service.dart';
 import '../data/budget_cache_service.dart';
 import '../data/budget_service.dart';
 import '../domain/budget_models.dart';
-import 'widgets/recurring_removal_dialog.dart';
 import 'widgets/budget_quick_action_card.dart';
 import 'widgets/budget_summary_card.dart';
 import 'widgets/recurring_purchases_card.dart';
@@ -55,6 +54,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
   List<TodayRecurringPurchase> _todayRecurring = [];
   List<RecurringPurchase> _recurringItems = [];
   RecurringPurchaseOverview? _recurringStats;
+  RecurringPurchaseHistory _recurringHistory = const RecurringPurchaseHistory(
+    items: [],
+    summaries: {},
+  );
   final Set<String> _selectedExpenseIds = {};
   final Set<String> _expandedGroups = {
     'today-purchases',
@@ -62,6 +65,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     'recurring-purchases',
     'expenses',
   };
+  final Set<String> _expandedDailyPurchaseIds = {};
   bool _expenseSelectionMode = false;
   bool _deletingExpenses = false;
   bool _isLoading = true;
@@ -95,6 +99,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
       final today = await _budget.getTodayRecurringPurchases();
       final recurringItems = await _budget.getRecurringPurchases();
       final recurringStats = await _budget.getRecurringPurchaseOverview();
+      final recurringHistory = await _budget.getRecurringPurchaseHistory(
+        limit: 100,
+      );
       if (!mounted ||
           loadGeneration != _loadGeneration ||
           mutationGeneration != _mutationGeneration) {
@@ -123,6 +130,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         _todayRecurring = today;
         _recurringItems = recurringItems;
         _recurringStats = recurringStats;
+        _recurringHistory = recurringHistory;
         _isLoading = false;
         _isOfflineCached = false;
         _cachedAt = null;
@@ -282,6 +290,30 @@ class _BudgetScreenState extends State<BudgetScreen> {
     }
   }
 
+  Future<void> _deleteRecurringOccurrence(
+    RecurringPurchaseHistoryItem occurrence,
+  ) async {
+    if (_deletingExpenses || _isOfflineCached) return;
+    if (!await zadPermanentDeleteConfirm(context, count: 1)) return;
+    setState(() => _deletingExpenses = true);
+    try {
+      final result = await _budget.deleteRecurringPurchaseOccurrences([
+        occurrence.occurrenceId,
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _overview = result.budgetOverview;
+        _recurringHistory = result.history;
+        _isOfflineCached = false;
+        _cachedAt = null;
+      });
+    } catch (e) {
+      if (mounted) _showError(_arabicError(e));
+    } finally {
+      if (mounted) setState(() => _deletingExpenses = false);
+    }
+  }
+
   Future<void> _deleteSelectedExpenses() =>
       _deleteExpenses(_selectedExpenseIds.toList());
 
@@ -367,72 +399,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Future<void> _removeRecurringExpense(Expense expense) async {
-    if (_isOfflineCached || _updatingRecurring.contains(expense.id)) return;
-    final history = await _budget.getRecurringPurchaseHistory(limit: 50);
-    RecurringPurchaseHistoryItem? occurrence;
-    for (final item in history) {
-      if (item.expenseId == expense.id &&
-          item.status == 'purchased' &&
-          !item.isVoided) {
-        occurrence = item;
-        break;
-      }
-    }
-    if (occurrence == null || !mounted) return;
-    await showDialog<bool>(
-      context: context,
-      builder: (_) => RecurringRemovalDialog(
-        title: 'إلغاء عملية الشراء',
-        body:
-            'سيتم إلغاء عملية الشراء وعكس أثرها من المصروفات، مع الاحتفاظ بسجلها المالي.',
-        details: [
-          occurrence!.name,
-          _fmtDate(occurrence.occurrenceDate),
-          '${occurrence.price.toStringAsFixed(2)} MRU',
-        ],
-        actionLabel: 'إلغاء العملية',
-        onSubmit: (reason) async {
-          if (_updatingRecurring.contains(expense.id)) return;
-          final mutationVersion = ++_mutationGeneration;
-          final recurringVersion = ++_recurringGeneration;
-          if (mounted) setState(() => _updatingRecurring.add(expense.id));
-          try {
-            final result = await _budget.removeRecurringPurchaseOccurrence(
-              recurringPurchaseId: occurrence!.recurringPurchaseId,
-              occurrenceDate: occurrence.occurrenceDate,
-              reason: reason,
-            );
-            if (!mounted ||
-                mutationVersion != _mutationGeneration ||
-                recurringVersion != _recurringGeneration) {
-              return;
-            }
-            ++_loadGeneration;
-            setState(() {
-              _overview = result.budgetOverview;
-              _todayRecurring = result.todayItems;
-              _recurringStats = result.recurringStatistics;
-              _isOfflineCached = false;
-              _cachedAt = null;
-            });
-            if (result.removed) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'تم إلغاء عملية الشراء مع الاحتفاظ بسجلها المالي',
-                  ),
-                ),
-              );
-            }
-          } finally {
-            if (mounted) setState(() => _updatingRecurring.remove(expense.id));
-          }
-        },
       ),
     );
   }
@@ -795,18 +761,30 @@ class _BudgetScreenState extends State<BudgetScreen> {
       ),
       if (_expandedGroups.contains('recurring-purchases'))
         RecurringPurchasesCard(
-          stats: ov.budgetPlan != null ? _recurringStats : null,
           items: _recurringItems,
-          todayItems: _todayRecurring,
+          history: _recurringHistory,
+          expandedIds: _expandedDailyPurchaseIds,
+          onToggle: (id) => setState(
+            () => _expandedDailyPurchaseIds.contains(id)
+                ? _expandedDailyPurchaseIds.remove(id)
+                : _expandedDailyPurchaseIds.add(id),
+          ),
+          onDelete: _deleteRecurringOccurrence,
           onManage: _openRecurring,
         ),
-      if (ov.recentExpenses.isNotEmpty) ...[
+      if (ov.recentExpenses
+          .where((expense) => expense.source == 'manual')
+          .isNotEmpty) ...[
         _groupHeader(
           id: 'expenses',
           title: 'آخر المصروفات',
           icon: Icons.receipt_long_outlined,
-          count: ov.recentExpenses.length,
-          latest: ov.recentExpenses.first.itemName,
+          count: ov.recentExpenses
+              .where((expense) => expense.source == 'manual')
+              .length,
+          latest: ov.recentExpenses
+              .firstWhere((expense) => expense.source == 'manual')
+              .itemName,
           total: ov.summary?.totalSpent,
         ),
         if (_expandedGroups.contains('expenses'))
@@ -855,7 +833,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
             ),
           ),
         if (_expandedGroups.contains('expenses'))
-          for (final exp in ov.recentExpenses)
+          for (final exp in ov.recentExpenses.where(
+            (expense) => expense.source == 'manual',
+          ))
             ZadCard(
               margin: const EdgeInsets.only(bottom: ZadTokens.s2),
               padding: const EdgeInsets.symmetric(
@@ -892,9 +872,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           _fmtDate(exp.expenseDate) +
                               (exp.category != null
                                   ? '  •  ${exp.category}'
-                                  : '') +
-                              (exp.source == 'recurring_purchase'
-                                  ? '  •  متكرر'
                                   : ''),
                           style: const TextStyle(
                             fontSize: 12,
@@ -935,12 +912,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       onPressed: _deletingExpenses
                           ? null
                           : () => _deleteExpenses([exp.id]),
-                    ),
-                  if (exp.source == 'recurring_purchase')
-                    IconButton(
-                      icon: const Icon(Icons.cancel_outlined, size: 20),
-                      tooltip: 'إلغاء عملية الشراء',
-                      onPressed: () => _removeRecurringExpense(exp),
                     ),
                 ],
               ),

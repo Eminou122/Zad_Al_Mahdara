@@ -171,14 +171,23 @@ class BudgetService {
         ),
       );
 
-  Future<BudgetOverview> deleteRecurringPurchaseOccurrences(
+  Future<RecurringOccurrenceDeletionResult> deleteRecurringPurchaseOccurrences(
     List<String> ids,
-  ) async => _overview(
-    await _client.rpc(
-      'delete_recurring_purchase_occurrences',
-      params: {'p_session_token': _token, 'p_ids': ids},
-    ),
-  );
+  ) async {
+    final json = Map<String, dynamic>.from(
+      await _client.rpc(
+            'delete_recurring_purchase_occurrences',
+            params: {'p_session_token': _token, 'p_ids': ids},
+          )
+          as Map,
+    );
+    return RecurringOccurrenceDeletionResult(
+      budgetOverview: BudgetOverview.fromJson(
+        Map<String, dynamic>.from(json['budget_overview'] as Map),
+      ),
+      history: _history(json['history']),
+    );
+  }
 
   Future<BudgetOverview> addSubscription({
     required String name,
@@ -429,7 +438,7 @@ class BudgetService {
     );
   }
 
-  Future<List<RecurringPurchaseHistoryItem>> getRecurringPurchaseHistory({
+  Future<RecurringPurchaseHistory> getRecurringPurchaseHistory({
     String? recurringPurchaseId,
     int limit = 50,
     int offset = 0,
@@ -443,14 +452,27 @@ class BudgetService {
           })
           as Map,
     );
-    return (json['items'] as List)
-        .map(
-          (e) => RecurringPurchaseHistoryItem.fromJson(
-            Map<String, dynamic>.from(e as Map),
-          ),
-        )
-        .toList();
+    return _history(json);
   }
+
+  RecurringPurchaseHistory _history(Map<String, dynamic> json) =>
+      RecurringPurchaseHistory(
+        items: (json['items'] as List)
+            .map(
+              (e) => RecurringPurchaseHistoryItem.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
+            .toList(),
+        summaries: (json['summaries'] as Map? ?? const {}).map(
+          (key, value) => MapEntry(
+            key,
+            RecurringPurchaseHistorySummary.fromJson(
+              Map<String, dynamic>.from(value as Map),
+            ),
+          ),
+        ),
+      );
 
   static String _date(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

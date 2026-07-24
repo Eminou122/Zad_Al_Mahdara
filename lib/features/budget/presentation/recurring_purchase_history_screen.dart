@@ -45,7 +45,9 @@ class _RecurringPurchaseHistoryScreenState
 
   Future<void> _load() async {
     try {
-      final items = await _budget.getRecurringPurchaseHistory(limit: 50);
+      final items = (await _budget.getRecurringPurchaseHistory(
+        limit: 50,
+      )).items;
       if (mounted) {
         setState(() {
           _items = items;
@@ -67,10 +69,10 @@ class _RecurringPurchaseHistoryScreenState
     if (!await zadPermanentDeleteConfirm(context, count: ids.length)) return;
     setState(() => _deleting = true);
     try {
-      await _budget.deleteRecurringPurchaseOccurrences(ids);
+      final result = await _budget.deleteRecurringPurchaseOccurrences(ids);
       if (!mounted) return;
       setState(() {
-        _items.removeWhere((item) => ids.contains(item.occurrenceId));
+        _items = result.history.items;
         _selectedIds.removeAll(ids);
         _selectionMode = false;
       });

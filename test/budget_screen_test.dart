@@ -49,6 +49,12 @@ class _StubBudgetService extends BudgetService {
   final List<Completer<RecurringPurchaseOverview>> recurringStatsCompleters =
       [];
   final List<Completer<BudgetOverview>> overviewCompleters = [];
+  RecurringPurchaseHistory recurringHistory = const RecurringPurchaseHistory(
+    items: [],
+    summaries: {},
+  );
+  RecurringOccurrenceDeletionResult? deleteOccurrencesResult;
+  int deleteOccurrencesCalls = 0;
 
   _StubBudgetService({
     required AuthService authService,
@@ -185,6 +191,25 @@ class _StubBudgetService extends BudgetService {
     if (markCompleter != null) return markCompleter!.future;
     if (markResults.isNotEmpty) return markResults.removeAt(0);
     return markResult ?? todayRecurring;
+  }
+
+  @override
+  Future<RecurringPurchaseHistory> getRecurringPurchaseHistory({
+    String? recurringPurchaseId,
+    int limit = 50,
+    int offset = 0,
+  }) async => recurringHistory;
+
+  @override
+  Future<RecurringOccurrenceDeletionResult> deleteRecurringPurchaseOccurrences(
+    List<String> ids,
+  ) async {
+    deleteOccurrencesCalls++;
+    return deleteOccurrencesResult ??
+        RecurringOccurrenceDeletionResult(
+          budgetOverview: overview!,
+          history: recurringHistory,
+        );
   }
 }
 
@@ -1440,6 +1465,151 @@ void main() {
   });
 
   group('stacked budget groups', () {
+    testWidgets('keeps only manual expenses out of daily purchase history', (
+      tester,
+    ) async {
+      final auth = _authWithProfile('profile-1');
+      final service =
+          _StubBudgetService(
+              authService: auth,
+              overview: BudgetOverview(
+                budgetPlan: _overview.budgetPlan,
+                summary: _overview.summary,
+                activeSubscriptions: const [],
+                recentExpenses: [
+                  Expense(
+                    id: 'manual',
+                    itemName: 'يدوي',
+                    amount: 10,
+                    expenseDate: DateTime(2026, 7, 24),
+                    source: 'manual',
+                  ),
+                  Expense(
+                    id: 'recurring',
+                    itemName: 'متكرر',
+                    amount: 25,
+                    expenseDate: DateTime(2026, 7, 24),
+                    source: 'recurring_purchase',
+                  ),
+                  Expense(
+                    id: 'subscription',
+                    itemName: 'اشتراك',
+                    amount: 25,
+                    expenseDate: DateTime(2026, 7, 24),
+                    source: 'subscription',
+                  ),
+                  Expense(
+                    id: 'team',
+                    itemName: 'فريق',
+                    amount: 25,
+                    expenseDate: DateTime(2026, 7, 24),
+                    source: 'team_shopping',
+                  ),
+                ],
+              ),
+              recurringItems: [_recurringPurchase('milk', 'Milk')],
+              recurringStats: _recurringStats,
+            )
+            ..recurringHistory = RecurringPurchaseHistory(
+              items: [
+                RecurringPurchaseHistoryItem(
+                  occurrenceId: 'occ-1',
+                  recurringPurchaseId: 'milk',
+                  name: 'Milk',
+                  price: 25,
+                  occurrenceDate: DateTime(2026, 7, 24),
+                  status: 'purchased',
+                  isVoided: false,
+                  definitionRemoved: false,
+                ),
+              ],
+              summaries: {
+                'milk': RecurringPurchaseHistorySummary(
+                  completedCount: 1,
+                  completedTotal: 25,
+                  latestPurchaseDate: DateTime(2026, 7, 24),
+                ),
+              },
+            );
+      _tallViewport(tester);
+      await tester.pumpWidget(
+        _host(BudgetScreen(authService: auth, budgetService: service)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('يدوي'), findsOneWidget);
+      expect(find.text('متكرر'), findsNothing);
+      expect(find.text('اشتراك'), findsNothing);
+      expect(find.text('فريق'), findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('daily-purchase-toggle-milk')),
+      );
+      await tester.pump();
+      expect(find.textContaining('2026-07-24 — 25.00 MRU'), findsOneWidget);
+    });
+
+    testWidgets(
+      'deletion applies authoritative nested history without collapsing the group',
+      (tester) async {
+        final auth = _authWithProfile('profile-1');
+        final item = RecurringPurchaseHistoryItem(
+          occurrenceId: 'occ-1',
+          recurringPurchaseId: 'milk',
+          name: 'Milk',
+          price: 25,
+          occurrenceDate: DateTime(2026, 7, 24),
+          status: 'purchased',
+          isVoided: false,
+          definitionRemoved: false,
+        );
+        final service =
+            _StubBudgetService(
+                authService: auth,
+                overview: _overview,
+                recurringItems: [_recurringPurchase('milk', 'Milk')],
+                recurringStats: _recurringStats,
+              )
+              ..recurringHistory = RecurringPurchaseHistory(
+                items: [item],
+                summaries: {
+                  'milk': RecurringPurchaseHistorySummary(
+                    completedCount: 1,
+                    completedTotal: 25,
+                    latestPurchaseDate: DateTime(2026, 7, 24),
+                  ),
+                },
+              )
+              ..deleteOccurrencesResult = RecurringOccurrenceDeletionResult(
+                budgetOverview: _overview,
+                history: const RecurringPurchaseHistory(
+                  items: [],
+                  summaries: {},
+                ),
+              );
+        _tallViewport(tester);
+        await tester.pumpWidget(
+          _host(BudgetScreen(authService: auth, budgetService: service)),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey('daily-purchase-toggle-milk')),
+        );
+        await tester.pump();
+        await tester.tap(find.byTooltip('حذف نهائياً').first);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 3));
+        await tester.tap(find.widgetWithText(FilledButton, 'حذف نهائياً'));
+        await tester.pumpAndSettle();
+        expect(service.deleteOccurrencesCalls, 1);
+        expect(find.textContaining('2026-07-24 — 25.00 MRU'), findsNothing);
+        expect(
+          find.byKey(
+            const ValueKey('budget-group-recurring-purchases-expanded'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
     testWidgets('shows a compact count and toggles today purchases', (
       tester,
     ) async {

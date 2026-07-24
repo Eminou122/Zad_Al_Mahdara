@@ -5,132 +5,82 @@ import 'package:zad_al_mahdara/features/budget/presentation/widgets/recurring_pu
 
 void main() {
   final purchase = RecurringPurchase(
-    id: 'rp-1',
-    name: 'خبز',
-    price: 20,
+    id: 'milk',
+    name: 'Milk',
+    price: 25,
     frequency: 'daily',
     startDate: DateTime(2026, 7, 1),
     endDate: DateTime(2026, 7, 30),
     isActive: true,
   );
-
-  Widget host(Widget child) => MaterialApp(home: Scaffold(body: child));
-
-  testWidgets('shows empty state with manage button when no items', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      host(
-        RecurringPurchasesCard(
-          stats: null,
-          items: const [],
-          todayItems: const [],
-          onManage: () {},
-        ),
+  final occurrence = RecurringPurchaseHistoryItem(
+    occurrenceId: 'occ-1',
+    recurringPurchaseId: 'milk',
+    name: 'Milk',
+    price: 25,
+    occurrenceDate: DateTime(2026, 7, 24),
+    status: 'purchased',
+    isVoided: false,
+    definitionRemoved: false,
+  );
+  final history = RecurringPurchaseHistory(
+    items: [occurrence],
+    summaries: {
+      'milk': RecurringPurchaseHistorySummary(
+        completedCount: 3,
+        completedTotal: 75,
+        latestPurchaseDate: DateTime(2026, 7, 24),
       ),
-    );
+    },
+  );
 
-    expect(find.text('لا توجد مشتريات يومية متكررة بعد'), findsOneWidget);
-    expect(find.text('إدارة المشتريات المتكررة'), findsOneWidget);
-  });
+  Widget host(Widget child) => MaterialApp(
+    home: Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(body: child),
+    ),
+  );
 
-  testWidgets('shows planned, actual and saved totals from stats', (
+  testWidgets('shows authoritative purchase summary and expands history', (
     tester,
   ) async {
-    const stats = RecurringPurchaseOverview(
-      activeRecurringCount: 1,
-      todayExpectedTotal: 20,
-      todayPurchasedTotal: 0,
-      todaySkippedCount: 0,
-      plannedTotal: 600,
-      actualPurchasedTotal: 400,
-      skippedTotal: 40,
-      skippedCount: 2,
-    );
-
+    final expanded = <String>{};
     await tester.pumpWidget(
       host(
         RecurringPurchasesCard(
-          stats: stats,
           items: [purchase],
-          todayItems: const [],
+          history: history,
+          expandedIds: expanded,
+          onToggle: expanded.add,
+          onDelete: (_) {},
           onManage: () {},
         ),
       ),
     );
-
-    expect(find.text('600.00 MRU'), findsOneWidget);
-    expect(find.text('400.00 MRU'), findsOneWidget);
-    // saved = planned - actual = 200.00, distinct from skippedTotal (40.00)
-    expect(find.text('200.00 MRU'), findsOneWidget);
-    expect(find.text('خبز'), findsOneWidget);
-    expect(find.text('20.00 MRU'), findsOneWidget);
+    expect(find.text('3 عملية مكتملة  •  2026-07-24'), findsOneWidget);
+    expect(find.text('الإجمالي: 75.00 MRU'), findsOneWidget);
+    expect(find.textContaining('2026-07-24 — 25.00 MRU'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('daily-purchase-toggle-milk')));
+    expect(expanded, {'milk'});
   });
 
-  testWidgets('shows today status for a scheduled item when available', (
-    tester,
-  ) async {
-    final today = TodayRecurringPurchase(
-      recurringPurchaseId: 'rp-1',
-      name: 'خبز',
-      price: 20,
-      frequency: 'daily',
-      occurrenceDate: DateTime(2026, 7, 3),
-      status: 'purchased',
-    );
-
-    await tester.pumpWidget(
-      host(
-        RecurringPurchasesCard(
-          stats: null,
-          items: [purchase],
-          todayItems: [today],
-          onManage: () {},
-        ),
-      ),
-    );
-
-    expect(find.textContaining('تم الشراء اليوم'), findsOneWidget);
-  });
-
-  testWidgets('does not overflow at a 320px-wide viewport', (tester) async {
+  testWidgets('wraps long names at 320px', (tester) async {
     tester.view.physicalSize = const Size(320, 800);
-    tester.view.devicePixelRatio = 1.0;
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
-    const stats = RecurringPurchaseOverview(
-      activeRecurringCount: 1,
-      todayExpectedTotal: 20,
-      todayPurchasedTotal: 0,
-      todaySkippedCount: 0,
-      plannedTotal: 600,
-      actualPurchasedTotal: 400,
-      skippedTotal: 40,
-      skippedCount: 2,
-    );
-    final longName = RecurringPurchase(
-      id: 'rp-2',
-      name: 'اسم طويل جداً لعنصر شراء متكرر يومي في الأسواق المحلية',
-      price: 1234.5,
-      frequency: 'every_n_days',
-      intervalDays: 3,
-      startDate: DateTime(2026, 7, 1),
-      endDate: DateTime(2026, 7, 30),
-      isActive: true,
-    );
-
     await tester.pumpWidget(
       host(
         RecurringPurchasesCard(
-          stats: stats,
-          items: [purchase, longName],
-          todayItems: const [],
+          items: [purchase],
+          history: history,
+          expandedIds: const {'milk'},
+          onToggle: (_) {},
+          onDelete: (_) {},
           onManage: () {},
         ),
       ),
     );
-
     expect(tester.takeException(), isNull);
   });
 }

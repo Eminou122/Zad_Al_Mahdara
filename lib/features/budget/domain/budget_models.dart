@@ -389,6 +389,44 @@ class RecurringPurchaseHistoryItem {
       );
 }
 
+class RecurringPurchaseHistorySummary {
+  final int completedCount;
+  final double completedTotal;
+  final DateTime? latestPurchaseDate;
+  const RecurringPurchaseHistorySummary({
+    required this.completedCount,
+    required this.completedTotal,
+    this.latestPurchaseDate,
+  });
+  factory RecurringPurchaseHistorySummary.fromJson(Map<String, dynamic> j) =>
+      RecurringPurchaseHistorySummary(
+        completedCount: (j['completed_count'] as num).toInt(),
+        completedTotal: (j['completed_total'] as num).toDouble(),
+        latestPurchaseDate: j['latest_purchase_date'] == null
+            ? null
+            : DateTime.parse(j['latest_purchase_date'] as String),
+      );
+}
+
+class RecurringPurchaseHistory {
+  final List<RecurringPurchaseHistoryItem> items;
+  final Map<String, RecurringPurchaseHistorySummary> summaries;
+  const RecurringPurchaseHistory({
+    required this.items,
+    required this.summaries,
+  });
+}
+
+class RecurringOccurrenceDeletionResult {
+  final BudgetOverview budgetOverview;
+  final RecurringPurchaseHistory history;
+
+  const RecurringOccurrenceDeletionResult({
+    required this.budgetOverview,
+    required this.history,
+  });
+}
+
 class RecurringOccurrenceRemovalResult {
   final bool removed;
   final List<TodayRecurringPurchase> todayItems;
