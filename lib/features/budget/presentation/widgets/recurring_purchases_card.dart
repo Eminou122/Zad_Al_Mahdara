@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/zad_tokens.dart';
 import '../../../../core/widgets/zad_card.dart';
+import '../../../../core/widgets/zad_badge.dart';
 import '../../domain/budget_models.dart';
 
 class RecurringPurchasesCard extends StatelessWidget {
@@ -96,6 +97,8 @@ class RecurringPurchasesCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  ZadBadge('${summary?.completedCount ?? 0}'),
+                  const SizedBox(width: ZadTokens.s2),
                   Icon(expanded ? Icons.expand_less : Icons.expand_more),
                 ],
               ),
