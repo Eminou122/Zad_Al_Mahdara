@@ -41,7 +41,9 @@ class _RecurringPurchasesCardState extends State<RecurringPurchasesCard> {
     super.didUpdateWidget(oldWidget);
     final available = widget.history.items.map((o) => o.occurrenceId).toSet();
     for (final id in _selected.keys.toList()) {
-      _selected[id]!.removeWhere((occurrenceId) => !available.contains(occurrenceId));
+      _selected[id]!.removeWhere(
+        (occurrenceId) => !available.contains(occurrenceId),
+      );
       if (_selected[id]!.isEmpty &&
           !widget.items.any((purchase) => purchase.id == id)) {
         _selected.remove(id);
@@ -212,35 +214,60 @@ class _RecurringPurchasesCardState extends State<RecurringPurchasesCard> {
                   end: ZadTokens.s2,
                   bottom: ZadTokens.s2,
                 ),
-                child: Row(
-                  children: [
-                    if (selectionMode)
-                      Checkbox(
-                        value: selected.contains(occurrence.occurrenceId),
-                        onChanged: (value) => setState(() {
-                          final ids = _selected.putIfAbsent(item.id, () => {});
-                          value == true
-                              ? ids.add(occurrence.occurrenceId)
-                              : ids.remove(occurrence.occurrenceId);
-                        }),
-                      ),
-                    Expanded(
-                      child: Text(
-                        '${_date(occurrence.occurrenceDate)} — ${occurrence.price.toStringAsFixed(2)} MRU${occurrence.status == 'purchased' ? '' : '  •  ${_status(occurrence)}'}${occurrence.isVoided ? '  •  ملغى' : ''}',
-                        softWrap: true,
-                      ),
+                child: Material(
+                  color:
+                      selectionMode &&
+                          selected.contains(occurrence.occurrenceId)
+                      ? ZadTokens.primary.withValues(alpha: 0.10)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(ZadTokens.radiusSm),
+                  child: InkWell(
+                    onTap: selectionMode
+                        ? () => setState(() {
+                            final ids = _selected.putIfAbsent(
+                              item.id,
+                              () => {},
+                            );
+                            ids.contains(occurrence.occurrenceId)
+                                ? ids.remove(occurrence.occurrenceId)
+                                : ids.add(occurrence.occurrenceId);
+                          })
+                        : null,
+                    borderRadius: BorderRadius.circular(ZadTokens.radiusSm),
+                    child: Row(
+                      children: [
+                        if (selectionMode)
+                          Checkbox(
+                            value: selected.contains(occurrence.occurrenceId),
+                            onChanged: (value) => setState(() {
+                              final ids = _selected.putIfAbsent(
+                                item.id,
+                                () => {},
+                              );
+                              value == true
+                                  ? ids.add(occurrence.occurrenceId)
+                                  : ids.remove(occurrence.occurrenceId);
+                            }),
+                          ),
+                        Expanded(
+                          child: Text(
+                            '${_date(occurrence.occurrenceDate)} — ${occurrence.price.toStringAsFixed(2)} MRU${occurrence.status == 'purchased' ? '' : '  •  ${_status(occurrence)}'}${occurrence.isVoided ? '  •  ملغى' : ''}',
+                            softWrap: true,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'حذف نهائياً',
+                          onPressed: selectionMode
+                              ? null
+                              : () => widget.onDelete(occurrence),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: ZadTokens.danger,
+                          ),
+                        ),
+                      ],
                     ),
-                    IconButton(
-                      tooltip: 'حذف نهائياً',
-                      onPressed: selectionMode
-                          ? null
-                          : () => widget.onDelete(occurrence),
-                      icon: const Icon(
-                        Icons.delete_outline,
-                        color: ZadTokens.danger,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
         ],
