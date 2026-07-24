@@ -457,7 +457,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
     if (item.type.startsWith('team_turn')) {
       return const _NotificationGroup(
         'daily_role',
-        'إشعارات دور اليوم',
+        'إشعارات الأدوار',
         Icons.today_outlined,
       );
     }

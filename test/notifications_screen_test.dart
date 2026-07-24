@@ -968,7 +968,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(svc.archiveCallCount, 1);
-    expect(find.text('إشعارات دور اليوم'), findsNothing);
+    expect(find.text('إشعارات الأدوار'), findsNothing);
     expect(find.byTooltip('حذف المحدد'), findsNothing);
   });
 
