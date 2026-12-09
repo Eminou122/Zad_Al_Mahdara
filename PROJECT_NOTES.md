@@ -17,7 +17,10 @@
 - PIN stored as bcrypt hash server-side. Never stored or logged in plaintext.
 - Session token: 32 random bytes hex, SHA-256 hash stored in DB, raw token in localStorage.
 - Admin phone: `49413435` — `is_admin = true` set server-side in SQL; cannot be spoofed by client.
-- Login locked for 5 minutes after 5 failed attempts.
+- Login locks after 5 failed attempts and escalates (migration 051): every further
+  failure locks again, doubling from 5 minutes up to a 24-hour cap. The counter is
+  cleared only by a successful login, PIN change, PIN reset, or admin reactivation.
+  PINs stay 4 digits.
 - Login errors are generic (do not reveal whether phone exists).
 
 ## Security notice — MVP only

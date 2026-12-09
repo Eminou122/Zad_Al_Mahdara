@@ -130,14 +130,15 @@ select is(
   jsonb_build_object('ok', false, 'error', 'INVALID_CREDENTIALS'),
   'wrong PIN after expiry remains generic'
 );
+-- Migration 051 replaced the restarting window with escalation.
 select is(
   (select failed_login_count from public.profiles where phone_number = '00000038'),
-  1,
-  'wrong PIN after expiry starts a new failure window'
+  6,
+  'wrong PIN after expiry keeps counting (051 escalation)'
 );
 select ok(
-  (select locked_until is null from public.profiles where phone_number = '00000038'),
-  'first failure in the new window is not locked'
+  (select locked_until > now() from public.profiles where phone_number = '00000038'),
+  'wrong PIN after expiry locks again (051 escalation)'
 );
 
 update public.profiles
